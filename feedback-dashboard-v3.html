@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Case Companion — Feedback Dashboard</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      safelist: [
+        "bg-red-100","text-red-800","border-red-200","bg-red-50","text-red-700","border-red-100",
+        "bg-rose-100","text-rose-800","border-rose-200",
+        "bg-orange-100","text-orange-800","border-orange-200","bg-orange-50","text-orange-700",
+        "bg-green-100","text-green-800","border-green-200","bg-green-50","text-green-700",
+        "bg-blue-100","text-blue-800","border-blue-200","bg-blue-50","text-blue-700",
+        "bg-purple-100","text-purple-800","border-purple-200",
+        "bg-indigo-100","text-indigo-800","border-indigo-200","bg-indigo-600","border-indigo-600","text-indigo-600","text-indigo-800","bg-indigo-50",
+        "bg-yellow-100","text-yellow-800","border-yellow-200",
+        "bg-teal-100","text-teal-800","border-teal-200",
+        "bg-cyan-100","text-cyan-800","border-cyan-200",
+        "border-l-red-500","border-l-rose-400","border-l-orange-400","border-l-green-400","border-l-slate-200",
+        "text-green-600","text-orange-600","text-blue-600","text-yellow-600",
+      ]
+    }
+  </script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; }
+    .line-clamp-2 { display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.8s linear infinite; }
+    .tab-active { border-bottom: 2px solid #6366f1; color: #6366f1; font-weight: 600; }
+    .tab-inactive { border-bottom: 2px solid transparent; color: #64748b; }
+    .tab-inactive:hover { color: #334155; }
+    select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position: right 8px center; padding-right: 28px !important; }
+  </style>
+</head>
+<body class="bg-slate-50">
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useMemo, useCallback } = React;
+
+// ── Icons ──────────────────────────────────────────────────────────────────
+const Svg = ({d,cls="w-4 h-4"}) => <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{__html:d}}/>;
+const IconSearch   = ({cls}) => <Svg cls={cls} d='<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>' />;
+const IconX        = ({cls}) => <Svg cls={cls} d='<path d="M18 6 6 18M6 6l12 12"/>' />;
+const IconDown     = ({cls}) => <Svg cls={cls} d='<path d="m6 9 6 6 6-6"/>' />;
+const IconRight    = ({cls}) => <Svg cls={cls} d='<path d="m9 18 6-6-6-6"/>' />;
+const IconAlert    = ({cls}) => <Svg cls={cls} d='<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>' />;
+const IconBug      = ({cls}) => <Svg cls={cls} d='<path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/>' />;
+const IconStar     = ({cls}) => <Svg cls={cls} d='<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>' />;
+const IconClock    = ({cls}) => <Svg cls={cls} d='<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' />;
+const IconLink     = ({cls}) => <Svg cls={cls} d='<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/>' />;
+const IconCalc     = ({cls}) => <Svg cls={cls} d='<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="8" x2="8" y1="14" y2="14"/><line x1="8" x2="8" y1="18" y2="18"/><line x1="12" x2="12" y1="14" y2="18"/><line x1="16" x2="16" y1="14" y2="14"/><line x1="16" x2="16" y1="18" y2="18"/>' />;
+const IconBulb     = ({cls}) => <Svg cls={cls} d='<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>' />;
+const IconActivity = ({cls}) => <Svg cls={cls} d='<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>' />;
+const IconCalendar = ({cls}) => <Svg cls={cls} d='<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>' />;
+const IconShield   = ({cls}) => <Svg cls={cls} d='<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>' />;
+const IconMinus    = ({cls}) => <Svg cls={cls} d='<path d="M5 12h14"/>' />;
+const IconChart    = ({cls}) => <Svg cls={cls} d='<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>' />;
+const IconRefresh  = ({cls}) => <Svg cls={cls} d='<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>' />;
+const IconFilter   = ({cls}) => <Svg cls={cls} d='<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>' />;
+
+// ── Data ───────────────────────────────────────────────────────────────────
+const DATA = [
+  {id:"U14474",channel:"feedback_form",date:"2024-07-08",text:"Discovery motion templates need updating for recent rule changes. Still references old federal procedures that were amended in 2023. Causing confusion in federal court filings.",role:"attorney",firmSize:"medium",months:14,queries:367,session:15.2,caseTypes:["federal_litigation","complex_litigation"],theme:"Accuracy / Content",workflow:"Legal Guidance",trustLevel:"Not Trusted",stakeLevel:"High"},
+  {id:"U13550",channel:"phone_call",date:"2024-07-10",text:"Damages calculator for future medical expenses needs updating. Doesn't account for medical inflation rates properly and underestimates long-term care costs significantly.",role:"attorney",firmSize:"medium",months:23,queries:534,session:19.8,caseTypes:["medical_malpractice","catastrophic_injury"],theme:"Accuracy / Content",workflow:"Valuation",trustLevel:"Not Trusted",stakeLevel:"High"},
+  {id:"U14507",channel:"bug_report",date:"2024-07-11",text:"Client portal login system keeps timing out after 15 minutes of inactivity. Clients lose progress on document uploads and have to restart entire process.",role:"case_manager",firmSize:"small",months:8,queries:156,session:8.9,caseTypes:["personal_injury","auto_accident"],theme:"Bug / Reliability",workflow:"Document Review",trustLevel:"Not Trusted",stakeLevel:"Medium"},
+  {id:"U12689",channel:"phone_call",date:"2024-07-12",text:"Statute of limitations tracker is buggy for maritime injury cases. It keeps defaulting to standard personal injury timeframes instead of Jones Act provisions.",role:"attorney",firmSize:"medium",months:16,queries:298,session:14.1,caseTypes:["maritime_injury","personal_injury"],theme:"Bug / Reliability",workflow:"Legal Guidance",trustLevel:"Not Trusted",stakeLevel:"High"},
+  {id:"U13583",channel:"slack",date:"2024-07-13",text:"just used the trial preparation checklist generator - it's comprehensive but missing key items for federal court procedures. seems optimized for state court practice",role:"paralegal",firmSize:"small",months:5,queries:167,session:9.6,caseTypes:["federal_litigation","personal_injury"],theme:"Feature Gap",workflow:"Legal Guidance",trustLevel:"Needs Verification",stakeLevel:"High"},
+  {id:"U14540",channel:"phone_call",date:"2024-07-14",text:"Comparative negligence calculator for multiple-defendant cases is sophisticated. Properly allocates fault percentages based on evidence and jurisdiction precedents. Very impressive!",role:"attorney",firmSize:"large",months:30,queries:701,session:27.8,caseTypes:["premises_liability","product_liability","auto_accident"],theme:"Positive",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U12712",channel:"bug_report",date:"2024-07-15",text:"just discovered the batch document processing feature - uploaded 200 medical records and got summaries in 30 minutes. Saves days of time for mass tort cases!",role:"paralegal",firmSize:"small",months:8,queries:156,session:9.8,caseTypes:["medical_malpractice","auto_accident"],theme:"Positive",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U13616",channel:"feedback_form",date:"2024-07-16",text:"Case outcome prediction model is eerily accurate. Tested it on 20 closed cases and it correctly predicted outcomes in 18 cases. The confidence scores help with settlement strategy.",role:"attorney",firmSize:"large",months:35,queries:789,session:29.4,caseTypes:["complex_litigation","class_action","mass_tort"],theme:"Positive",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U14573",channel:"slack",date:"2024-07-17",text:"medical records timeline is great but needs better filtering options. want to see just surgical interventions or just diagnostic tests, not everything mixed together",role:"paralegal",firmSize:"medium",months:13,queries:298,session:11.6,caseTypes:["medical_malpractice","personal_injury"],theme:"Feature Gap",workflow:"Document Review",trustLevel:"Needs Verification",stakeLevel:"Medium"},
+  {id:"U12745",channel:"feedback_form",date:"2024-07-18",text:"Medical records chronology feature saves brilliant amounts of time. Automatically sorts 400+ pages by date - used to take me two full days, now done in an hour.",role:"attorney",firmSize:"small",months:11,queries:387,session:19.2,caseTypes:["premises_liability","animal_attacks"],theme:"Positive",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U13649",channel:"phone_call",date:"2024-07-19",text:"Client communication AI generates empathetic, professional messages but sometimes uses overly complex legal jargon. Clients prefer simpler language explanations.",role:"case_manager",firmSize:"medium",months:10,queries:289,session:12.7,caseTypes:["personal_injury","auto_accident"],theme:"Feature Gap",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U12778",channel:"slack",date:"2024-07-20",text:"Medical record OCR is inaccurate on handwritten nursing notes. Accuracy drops to maybe 60% on cursive text, making transcriptions unreliable.",role:"paralegal",firmSize:"large",months:21,queries:445,session:16.7,caseTypes:["mass_tort","product_liability"],theme:"Bug / Reliability",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U14606",channel:"feedback_form",date:"2024-07-20",text:"Automated research memo generation creates well-structured legal analysis but sometimes cites irrelevant cases. Need better relevance scoring in case law matching.",role:"attorney",firmSize:"small",months:5,queries:234,session:14.1,caseTypes:["appellate_practice","complex_litigation"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Not Trusted",stakeLevel:"Low"},
+  {id:"U13682",channel:"bug_report",date:"2024-07-21",text:"Deposition scheduling integration with court reporting services keeps double-booking. Sync issues between CC calendar and external booking systems.",role:"paralegal",firmSize:"small",months:9,queries:134,session:8.5,caseTypes:["auto_accident","slip_and_fall"],theme:"Bug / Reliability",workflow:"Legal Guidance",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U12801",channel:"phone_call",date:"2024-07-22",text:"Client intake form AI is too aggressive in suggesting case merit. Had three low-value cases flagged as high potential, wasted time on initial research. Need better screening.",role:"case_manager",firmSize:"medium",months:9,queries:234,session:11.5,caseTypes:["auto_accident","slip_and_fall"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U14639",channel:"phone_call",date:"2024-07-23",text:"Insurance policy analysis AI is incredibly thorough. Identifies coverage gaps, exclusions, and potential bad faith issues automatically. Essential for coverage disputes!",role:"attorney",firmSize:"medium",months:18,queries:456,session:20.7,caseTypes:["insurance_coverage","bad_faith","personal_injury"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U13715",channel:"feedback_form",date:"2024-07-24",text:"Medical records summarization for psychiatric injury cases is excellent. AI identifies key treatment patterns and medication changes that support mental anguish claims.",role:"attorney",firmSize:"medium",months:14,queries:398,session:17.2,caseTypes:["personal_injury","medical_malpractice","auto_accident"],theme:"Positive",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U12834",channel:"feedback_form",date:"2024-07-25",text:"Document privilege review AI occasionally makes incorrect classifications, flagging attorney-client communications as discoverable. These inaccuracies are dangerous.",role:"attorney",firmSize:"large",months:33,queries:678,session:24.8,caseTypes:["class_action","mass_tort","complex_litigation"],theme:"Bug / Reliability",workflow:"Document Review",trustLevel:"Not Trusted",stakeLevel:"Medium"},
+  {id:"U14672",channel:"bug_report",date:"2024-07-25",text:"Witness contact management system duplicates entries when importing from external databases. Created 47 duplicate contacts for the same expert witness.",role:"paralegal",firmSize:"large",months:22,queries:545,session:17.3,caseTypes:["mass_tort","class_action"],theme:"Bug / Reliability",workflow:"Exploration / Insights",trustLevel:"Not Trusted",stakeLevel:"Low"},
+  {id:"U13748",channel:"slack",date:"2024-07-26",text:"discovery compliance tracker is a lifesaver for complex cases. automatically monitors deadlines and flags potential sanctions risks. saved us from a major screw-up last week",role:"paralegal",firmSize:"large",months:24,queries:578,session:20.1,caseTypes:["class_action","complex_litigation"],theme:"Positive",workflow:"Legal Guidance",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U12867",channel:"bug_report",date:"2024-07-27",text:"Client portal integration saves huge time on status updates. Clients can track case progress automatically without calling the office - saves hours of phone time weekly.",role:"attorney",firmSize:"small",months:5,queries:189,session:12.3,caseTypes:["personal_injury","premises_liability"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U13781",channel:"phone_call",date:"2024-07-28",text:"Settlement authority calculator helps determine realistic ranges but doesn't factor in client's emotional attachment to certain outcomes. Need more nuanced psychological modeling.",role:"attorney",firmSize:"small",months:6,queries:245,session:13.9,caseTypes:["wrongful_death","personal_injury"],theme:"Feature Gap",workflow:"Valuation",trustLevel:"Needs Verification",stakeLevel:"High"},
+  {id:"U14705",channel:"feedback_form",date:"2024-07-28",text:"Settlement conference preparation tool generates excellent talking points and identifies key pressure points for negotiations. Helped achieve 40% higher settlement!",role:"attorney",firmSize:"small",months:10,queries:323,session:18.2,caseTypes:["auto_accident","premises_liability"],theme:"Positive",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U12890",channel:"phone_call",date:"2024-07-29",text:"Opposing counsel database is fantastic. Cross-referenced their settlement patterns and found they typically settle 30% higher in Q4. Using this intel in negotiations now!",role:"attorney",firmSize:"medium",months:17,queries:512,session:21.6,caseTypes:["auto_accident","medical_malpractice","product_liability"],theme:"Accuracy / Content",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U14738",channel:"slack",date:"2024-07-30",text:"case expense tracking is useful but needs integration with accounting software. manually entering expenses defeats the automation purpose",role:"case_manager",firmSize:"medium",months:9,queries:267,session:12.8,caseTypes:["personal_injury","workers_comp"],theme:"Feature Gap",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U13814",channel:"feedback_form",date:"2024-07-31",text:"Automated citation checking for legal briefs is fantastic. Catches outdated case law and suggests more recent precedents. Makes brief writing much more reliable.",role:"attorney",firmSize:"medium",months:17,queries:456,session:21.3,caseTypes:["appellate_practice","complex_litigation"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Not Trusted",stakeLevel:"Low"},
+  {id:"U12923",channel:"slack",date:"2024-08-01",text:"Automated citation checking for legal briefs saves so much time. Catches outdated case law instantly instead of spending hours manually verifying every citation.",role:"attorney",firmSize:"small",months:7,queries:298,session:15.9,caseTypes:["medical_malpractice","wrongful_death"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Not Trusted",stakeLevel:"Low"},
+  {id:"U14771",channel:"phone_call",date:"2024-08-01",text:"Trial timeline generator creates comprehensive schedules but doesn't account for court holidays and local practice variations. Need jurisdiction-specific calendar integration.",role:"paralegal",firmSize:"small",months:6,queries:145,session:8.1,caseTypes:["personal_injury","slip_and_fall"],theme:"Accuracy / Content",workflow:"Legal Guidance",trustLevel:"Needs Verification",stakeLevel:"High"},
+  {id:"U13847",channel:"bug_report",date:"2024-08-02",text:"Case value benchmarking tool crashes when analyzing cases with multiple defendants. Error occurs during liability apportionment calculations.",role:"paralegal",firmSize:"large",months:21,queries:523,session:16.8,caseTypes:["product_liability","premises_liability"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U12956",channel:"feedback_form",date:"2024-08-03",text:"Case merit scoring system is completely inaccurate - rating obvious losers as 7/10 and solid cases as 4/10. The algorithm seems backwards and incorrect.",role:"case_manager",firmSize:"large",months:25,queries:567,session:18.3,caseTypes:["multi_case_types"],theme:"Bug / Reliability",workflow:"Exploration / Insights",trustLevel:"Not Trusted",stakeLevel:"Low"},
+  {id:"U14804",channel:"feedback_form",date:"2024-08-03",text:"Medical expense projection tool accurately forecasts future treatment costs based on injury severity and treatment patterns. Essential for life care planning!",role:"attorney",firmSize:"large",months:33,queries:712,session:28.6,caseTypes:["catastrophic_injury","medical_malpractice","wrongful_death"],theme:"Positive",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U13880",channel:"phone_call",date:"2024-08-04",text:"Jury selection bias analysis is groundbreaking. AI identifies subtle patterns in juror responses that predict verdict tendencies. This is the future of trial practice!",role:"attorney",firmSize:"medium",months:19,queries:467,session:24.6,caseTypes:["medical_malpractice","product_liability","personal_injury"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U12989",channel:"phone_call",date:"2024-08-05",text:"Automated court filing integration with state systems is buggy. Filed a motion in wrong format twice because CC didn't update for new local rules. Very embarrassing.",role:"attorney",firmSize:"medium",months:12,queries:334,session:13.7,caseTypes:["personal_injury","premises_liability"],theme:"Bug / Reliability",workflow:"Legal Guidance",trustLevel:"Not Trusted",stakeLevel:"High"},
+  {id:"U14837",channel:"bug_report",date:"2024-08-05",text:"Settlement demand calculator produces different results when same information entered in different order. Seems like calculation logic has ordering dependencies.",role:"attorney",firmSize:"medium",months:17,queries:423,session:16.9,caseTypes:["personal_injury","auto_accident"],theme:"Accuracy / Content",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U13913",channel:"slack",date:"2024-08-06",text:"medical record OCR works great on typed reports but struggles with handwritten nursing notes. accuracy drops to maybe 60% on cursive text",role:"paralegal",firmSize:"small",months:3,queries:89,session:6.4,caseTypes:["medical_malpractice","nursing_home"],theme:"Positive",workflow:"Document Review",trustLevel:"Needs Verification",stakeLevel:"Medium"},
+  {id:"U13022",channel:"bug_report",date:"2024-08-07",text:"Calendar sync with Outlook keeps duplicating deposition appointments. Shows same depo at 2pm and 3pm. Causing scheduling conflicts with clients.",role:"paralegal",firmSize:"medium",months:14,queries:267,session:10.4,caseTypes:["auto_accident","workers_comp"],theme:"Bug / Reliability",workflow:"Legal Guidance",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U14870",channel:"phone_call",date:"2024-08-07",text:"Jury questionnaire generator creates targeted questions based on case type and venue statistics. Helped identify biased jurors during voir dire process.",role:"attorney",firmSize:"small",months:7,queries:289,session:15.8,caseTypes:["medical_malpractice","product_liability"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U13946",channel:"feedback_form",date:"2024-08-08",text:"Client intake chatbot pre-screens cases effectively. Filters out obviously non-viable claims and collects good initial information. Saves paralegal time on initial consultations.",role:"case_manager",firmSize:"medium",months:12,queries:334,session:11.9,caseTypes:["personal_injury","auto_accident","slip_and_fall"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U13055",channel:"feedback_form",date:"2024-08-09",text:"Case summary generator creates reports with incorrect medical terminology. Confuses 'cervical' with 'cerebral' and other terms. These inaccuracies are dangerous for client communications.",role:"attorney",firmSize:"large",months:29,queries:623,session:26.1,caseTypes:["medical_malpractice","wrongful_death","personal_injury"],theme:"Accuracy / Content",workflow:"Document Review",trustLevel:"Not Trusted",stakeLevel:"Medium"},
+  {id:"U14903",channel:"slack",date:"2024-08-09",text:"document production organizer works well for small cases but becomes unwieldy with 10,000+ documents. need better folder structure and search capabilities",role:"paralegal",firmSize:"large",months:24,queries:634,session:19.5,caseTypes:["mass_tort","complex_litigation"],theme:"Feature Gap",workflow:"Document Review",trustLevel:"Needs Verification",stakeLevel:"Medium"},
+  {id:"U13979",channel:"phone_call",date:"2024-08-10",text:"Mediation brief generator creates well-structured documents but needs better customization for different mediator styles. Some prefer more aggressive positioning than others.",role:"attorney",firmSize:"small",months:8,queries:267,session:15.4,caseTypes:["auto_accident","premises_liability"],theme:"Feature Gap",workflow:"Document Review",trustLevel:"Needs Verification",stakeLevel:"Medium"},
+  {id:"U14936",channel:"feedback_form",date:"2024-08-11",text:"Client satisfaction survey automation helps track service quality and identifies areas for improvement. Data-driven approach to client relationship management.",role:"case_manager",firmSize:"medium",months:15,queries:398,session:13.4,caseTypes:["personal_injury","auto_accident","premises_liability"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U13088",channel:"slack",date:"2024-08-11",text:"Client intake chatbot saves significant paralegal time on initial consultations. Pre-screens cases and collects information automatically - saves 2-3 hours per intake.",role:"paralegal",firmSize:"small",months:6,queries:123,session:8.2,caseTypes:["workers_comp","employment_law"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U14012",channel:"bug_report",date:"2024-08-12",text:"Time tracking integration with billing software keeps losing entries. Logged 8.5 hours on case analysis but only 6.2 hours transferred to billing system.",role:"paralegal",firmSize:"medium",months:15,queries:398,session:13.6,caseTypes:["personal_injury","workers_comp"],theme:"Bug / Reliability",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U13121",channel:"phone_call",date:"2024-08-13",text:"Client portal integration is excellent. Clients can now track case progress, view documents, and get AI-generated status updates without calling the office. Huge efficiency gain!",role:"case_manager",firmSize:"medium",months:18,queries:445,session:17.8,caseTypes:["auto_accident","premises_liability","personal_injury"],theme:"Positive",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U14969",channel:"phone_call",date:"2024-08-13",text:"Damages summary generator for closing arguments creates compelling narratives but needs more emotional language options. Current templates are too clinical for jury impact.",role:"attorney",firmSize:"small",months:11,queries:356,session:17.6,caseTypes:["personal_injury","wrongful_death"],theme:"Feature Gap",workflow:"Valuation",trustLevel:"Needs Verification",stakeLevel:"High"},
+  {id:"U13154",channel:"feedback_form",date:"2024-08-14",text:"Trial exhibit organization AI saves weeks of preparation time. Creates logical presentation sequences automatically instead of manual organization that used to take forever.",role:"attorney",firmSize:"small",months:13,queries:398,session:20.4,caseTypes:["slip_and_fall","auto_accident"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U14045",channel:"feedback_form",date:"2024-08-15",text:"Opposing counsel research tool is incredibly thorough. Provides win/loss records, average settlements, typical strategies, and even personality assessments. Game-changing intelligence!",role:"attorney",firmSize:"large",months:28,queries:656,session:25.7,caseTypes:["complex_litigation","class_action"],theme:"Positive",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U15002",channel:"bug_report",date:"2024-08-15",text:"Case status dashboard shows incorrect progress percentages. Discovery shows 100% complete but we haven't received all defendant responses yet.",role:"case_manager",firmSize:"medium",months:19,queries:467,session:14.8,caseTypes:["complex_litigation","personal_injury"],theme:"Accuracy / Content",workflow:"Legal Guidance",trustLevel:"Not Trusted",stakeLevel:"High"},
+  {id:"U12001",channel:"phone_call",date:"2024-08-15",text:"Love the new case timeline feature! It automatically organizes all the key dates and saves me hours of manual chronology work. Huge time saver for our team.",role:"attorney",firmSize:"small",months:6,queries:245,session:12.3,caseTypes:["slip_and_fall","auto_accident"],theme:"Positive",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U13187",channel:"bug_report",date:"2024-08-16",text:"Medical bill review AI is inaccurate, flagging legitimate charges as potentially fraudulent. Too many incorrect false positives requiring manual review.",role:"paralegal",firmSize:"large",months:20,queries:556,session:15.9,caseTypes:["product_liability","class_action"],theme:"Bug / Reliability",workflow:"Exploration / Insights",trustLevel:"Not Trusted",stakeLevel:"Low"},
+  {id:"U15035",channel:"feedback_form",date:"2024-08-17",text:"Automated fee agreement generation creates compliant documents for different states. Ensures proper disclosures and terms based on jurisdiction requirements.",role:"attorney",firmSize:"large",months:29,queries:656,session:23.1,caseTypes:["multi_state_practice","personal_injury"],theme:"Accuracy / Content",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U12034",channel:"bug_report",date:"2024-08-17",text:"Document upload feature crashes when trying to upload medical records larger than 50MB. Error code: CC-DOC-500. This happens consistently on Chrome browser.",role:"paralegal",firmSize:"medium",months:14,queries:189,session:8.7,caseTypes:["medical_malpractice","product_liability"],theme:"Accuracy / Content",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U14078",channel:"slack",date:"2024-08-17",text:"case similarity search is hit or miss. sometimes finds perfect matches, other times suggests totally unrelated cases. algorithm needs refinement for injury type matching",role:"attorney",firmSize:"medium",months:7,queries:234,session:12.1,caseTypes:["personal_injury","auto_accident"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U13220",channel:"phone_call",date:"2024-08-18",text:"Jury consultant AI recommendations are spot-on. Suggested voir dire questions I never would have thought of that revealed key biases. Won a tough liability case because of it.",role:"attorney",firmSize:"medium",months:22,queries:478,session:23.7,caseTypes:["product_liability","medical_malpractice"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U12089",channel:"feedback_form",date:"2024-08-19",text:"Called support because the AI keeps giving inaccurate damage calculations for slip and fall cases. Sometimes it says $50K, other times $120K for similar injuries. Very frustrating when preparing client presentations.",role:"case_manager",firmSize:"large",months:22,queries:567,session:18.4,caseTypes:["workers_comp","auto_accident","premises_liability"],theme:"Bug / Reliability",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U14111",channel:"phone_call",date:"2024-08-19",text:"Statute of limitations monitoring for mass tort cases is essential. Tracks thousands of individual claim deadlines automatically. Prevents costly missed filings in MDL proceedings.",role:"case_manager",firmSize:"large",months:32,queries:723,session:26.8,caseTypes:["mass_tort","class_action","product_liability"],theme:"Positive",workflow:"Legal Guidance",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U15068",channel:"slack",date:"2024-08-19",text:"settlement authority matrix helps determine negotiation ranges but doesn't factor in client financial desperation. some clients will take anything to pay medical bills",role:"paralegal",firmSize:"small",months:3,queries:98,session:6.7,caseTypes:["personal_injury","medical_collections"],theme:"Accuracy / Content",workflow:"Valuation",trustLevel:"Needs Verification",stakeLevel:"High"},
+  {id:"U12156",channel:"slack",date:"2024-08-20",text:"hey team - anyone else notice that Case Companion is way slower this week? takes forever to load case summaries. might be a server issue?",role:"attorney",firmSize:"medium",months:8,queries:334,session:15.2,caseTypes:["personal_injury","wrongful_death"],theme:"Accuracy / Content",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U14144",channel:"feedback_form",date:"2024-08-21",text:"Document privilege review AI is highly accurate but occasionally flags attorney-client communications as discoverable. Need more conservative settings for privilege protection.",role:"paralegal",firmSize:"medium",months:18,queries:445,session:14.7,caseTypes:["complex_litigation","corporate_defense"],theme:"Feature Gap",workflow:"Document Review",trustLevel:"Needs Verification",stakeLevel:"Medium"},
+  {id:"U15101",channel:"phone_call",date:"2024-08-21",text:"Expert witness preparation AI generates excellent examination outlines and identifies potential weak points in expert testimony. Trial prep time reduced by 60%!",role:"attorney",firmSize:"medium",months:16,queries:445,session:21.9,caseTypes:["medical_malpractice","product_liability","complex_litigation"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U13253",channel:"slack",date:"2024-08-21",text:"Lien resolution tracker saves tons of time on Medicare and insurance liens. Automatically calculates reductions - saves hours of manual paperwork per settlement.",role:"attorney",firmSize:"small",months:4,queries:234,session:11.8,caseTypes:["auto_accident","personal_injury"],theme:"Positive",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U12203",channel:"phone_call",date:"2024-08-22",text:"The deposition summary feature saves incredible amounts of time. Fed it a 300-page deposition and got a perfect 5-page summary in minutes instead of spending days reviewing.",role:"attorney",firmSize:"small",months:3,queries:456,session:22.1,caseTypes:["auto_accident","slip_and_fall"],theme:"Positive",workflow:"Legal Guidance",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U12234",channel:"feedback_form",date:"2024-08-23",text:"Settlement calculation is completely inaccurate for wrongful death cases. It's not factoring in lost future earnings correctly for younger victims. Please review the algorithm.",role:"attorney",firmSize:"large",months:18,queries:234,session:13.6,caseTypes:["wrongful_death","medical_malpractice"],theme:"Bug / Reliability",workflow:"Valuation",trustLevel:"Not Trusted",stakeLevel:"High"},
+  {id:"U15134",channel:"feedback_form",date:"2024-08-23",text:"Case archival system needs better search functionality. Can't find closed cases from 2+ years ago without knowing exact case numbers. Very frustrating for reference research.",role:"case_manager",firmSize:"large",months:31,queries:578,session:20.3,caseTypes:["long_term_practice","reference_research"],theme:"Feature Gap",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U14177",channel:"bug_report",date:"2024-08-23",text:"Settlement tracking dashboard won't update when payments are received in installments. Shows settlement as pending even after partial payments processed.",role:"case_manager",firmSize:"small",months:11,queries:298,session:10.3,caseTypes:["personal_injury","auto_accident"],theme:"Accuracy / Content",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U13286",channel:"feedback_form",date:"2024-08-24",text:"Damages calculator gives inaccurate projections for future medical expenses. Doesn't account for medical inflation rates properly and produces incorrect underestimates.",role:"case_manager",firmSize:"large",months:31,queries:734,session:22.9,caseTypes:["multi_case_types"],theme:"Bug / Reliability",workflow:"Valuation",trustLevel:"Not Trusted",stakeLevel:"High"},
+  {id:"U14210",channel:"phone_call",date:"2024-08-25",text:"Trial exhibit organization AI creates logical presentation sequences and identifies key documents for emphasis. Streamlined our trial prep by weeks. Excellent tool!",role:"attorney",firmSize:"medium",months:16,queries:423,session:19.9,caseTypes:["medical_malpractice","product_liability"],theme:"Positive",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U15167",channel:"bug_report",date:"2024-08-25",text:"Medical bill review AI flags legitimate charges as potentially fraudulent. Too many false positives requiring manual review defeats the efficiency purpose.",role:"paralegal",firmSize:"medium",months:14,queries:334,session:12.2,caseTypes:["personal_injury","medical_billing_review"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U12267",channel:"bug_report",date:"2024-08-25",text:"Integration with LexisNexis saves hours every week. Being able to pull case law directly into my research without switching platforms is a massive time saver.",role:"paralegal",firmSize:"small",months:4,queries:67,session:6.2,caseTypes:["slip_and_fall"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U12298",channel:"phone_call",date:"2024-08-26",text:"Integration with LexisNexis is fantastic. Being able to pull case law directly into my research without switching platforms saves hours every week. Great work!",role:"attorney",firmSize:"medium",months:12,queries:398,session:19.7,caseTypes:["product_liability","medical_malpractice","auto_accident"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U13319",channel:"phone_call",date:"2024-08-27",text:"Medical illustration generator for injury explanations is incredible. AI creates accurate anatomical diagrams showing injury mechanisms. Juries understand complex injuries much better now.",role:"attorney",firmSize:"medium",months:15,queries:423,session:18.6,caseTypes:["medical_malpractice","personal_injury","auto_accident"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U12321",channel:"slack",date:"2024-08-27",text:"Client communication templates save so much time and ensure consistent messaging. What used to take 30 minutes per client update now takes 5 minutes.",role:"attorney",firmSize:"small",months:9,queries:276,session:16.8,caseTypes:["premises_liability","slip_and_fall"],theme:"Accuracy / Content",workflow:"Legal Guidance",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U15200",channel:"phone_call",date:"2024-08-27",text:"Client communication scheduler sends perfectly timed updates at key case milestones. Clients feel informed and engaged throughout the process. Excellent relationship management!",role:"case_manager",firmSize:"small",months:8,queries:234,session:11.7,caseTypes:["personal_injury","client_relations"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U12356",channel:"feedback_form",date:"2024-08-28",text:"Would love to see better integration with our case management system (Needles). Currently have to manually export/import data which defeats the efficiency purpose.",role:"case_manager",firmSize:"medium",months:7,queries:145,session:9.3,caseTypes:["auto_accident","workers_comp"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U14243",channel:"slack",date:"2024-08-28",text:"anyone know how to adjust the sensitivity on the case merit scoring? it's rating obvious losers as 7/10 and solid cases as 4/10. seems backwards",role:"paralegal",firmSize:"small",months:4,queries:123,session:7.8,caseTypes:["slip_and_fall","premises_liability"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U15233",channel:"slack",date:"2024-08-29",text:"trial exhibit numbering system keeps resetting when new documents added. losing track of exhibit organization is dangerous for trial presentation",role:"paralegal",firmSize:"large",months:26,queries:612,session:18.9,caseTypes:["trial_preparation","complex_litigation"],theme:"Bug / Reliability",workflow:"Document Review",trustLevel:"Not Trusted",stakeLevel:"Medium"},
+  {id:"U13352",channel:"bug_report",date:"2024-08-29",text:"Expert witness preparation AI saves massive time on trial prep. Generates examination outlines automatically - our trial prep time reduced by 60% and saves days of work!",role:"paralegal",firmSize:"small",months:7,queries:145,session:7.9,caseTypes:["product_liability","auto_accident"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U12389",channel:"phone_call",date:"2024-08-30",text:"Client intake form AI gives inaccurate case merit assessments. Had three low-value cases flagged as high potential, wasted time on initial research. Need better screening.",role:"attorney",firmSize:"large",months:24,queries:623,session:25.4,caseTypes:["product_liability","medical_malpractice","class_action"],theme:"Bug / Reliability",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U14276",channel:"feedback_form",date:"2024-08-30",text:"Automated demand letter generation saves hours but needs industry-specific templates. Insurance companies expect certain formatting and language conventions.",role:"attorney",firmSize:"large",months:25,queries:578,session:18.6,caseTypes:["insurance_defense","personal_injury"],theme:"Positive",workflow:"Legal Guidance",trustLevel:"Needs Verification",stakeLevel:"High"},
+  {id:"U13385",channel:"feedback_form",date:"2024-08-31",text:"Document redaction AI saves hours of manual work. Automatically identifies and masks PII, medical info, and privileged communications. Accuracy rate seems very high.",role:"paralegal",firmSize:"medium",months:19,queries:367,session:12.4,caseTypes:["medical_malpractice","personal_injury"],theme:"Positive",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U15266",channel:"feedback_form",date:"2024-08-31",text:"Overall Case Companion has transformed our practice efficiency. ROI calculation shows 300% return in first year through time savings and better case outcomes. Highly recommend!",role:"attorney",firmSize:"medium",months:21,queries:523,session:24.2,caseTypes:["practice_management","efficiency_optimization"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U12412",channel:"bug_report",date:"2024-09-01",text:"Medical records analysis feature gives error when processing handwritten notes. OCR seems to struggle with doctor handwriting (understandable!) but should handle more gracefully.",role:"paralegal",firmSize:"medium",months:5,queries:198,session:11.4,caseTypes:["medical_malpractice","personal_injury"],theme:"Accuracy / Content",workflow:"Document Review",trustLevel:"Needs Verification",stakeLevel:"Medium"},
+  {id:"U14309",channel:"phone_call",date:"2024-09-01",text:"Expert witness matching algorithm is brilliant. Considers case type, budget, geographic location, and past testimony success rates. Found perfect biomechanics expert!",role:"attorney",firmSize:"small",months:9,queries:345,session:17.8,caseTypes:["product_liability","auto_accident"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U13418",channel:"slack",date:"2024-09-02",text:"Settlement demand calculator produces inaccurate results when same information entered in different order. The inconsistent outputs show incorrect calculation logic.",role:"attorney",firmSize:"large",months:26,queries:645,session:27.3,caseTypes:["class_action","mass_tort"],theme:"Bug / Reliability",workflow:"Valuation",trustLevel:"Not Trusted",stakeLevel:"High"},
+  {id:"U12445",channel:"feedback_form",date:"2024-09-02",text:"Billing breakdown analysis saves hours of manual calculation work. Nice to see ROI on different case types without spending half a day with spreadsheets.",role:"attorney",firmSize:"small",months:15,queries:423,session:17.9,caseTypes:["auto_accident","slip_and_fall","premises_liability"],theme:"Positive",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U12478",channel:"slack",date:"2024-09-03",text:"Expert witness database has inaccurate contact information. Found three experts whose firms they left years ago but system shows incorrect current employment.",role:"paralegal",firmSize:"large",months:11,queries:234,session:8.9,caseTypes:["workers_comp","personal_injury"],theme:"Bug / Reliability",workflow:"Exploration / Insights",trustLevel:"Not Trusted",stakeLevel:"Low"},
+  {id:"U14342",channel:"bug_report",date:"2024-09-03",text:"Case summary generator creates reports with incorrect medical terminology. Confuses 'cervical' with 'cerebral' and other similar-sounding terms. Dangerous for client communications.",role:"paralegal",firmSize:"medium",months:6,queries:189,session:9.7,caseTypes:["medical_malpractice","personal_injury"],theme:"Accuracy / Content",workflow:"Document Review",trustLevel:"Not Trusted",stakeLevel:"Medium"},
+  {id:"U12501",channel:"phone_call",date:"2024-09-04",text:"Client communication templates generated by AI are professional and empathetic. Saves time and ensures consistent messaging. Clients appreciate the clear explanations of legal processes.",role:"attorney",firmSize:"medium",months:6,queries:312,session:14.7,caseTypes:["auto_accident","medical_malpractice"],theme:"Positive",workflow:"Legal Guidance",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U13451",channel:"phone_call",date:"2024-09-04",text:"Witness statement analysis AI is incredible. It cross-references all statements and flags inconsistencies automatically. Found contradictions that took me weeks to spot manually.",role:"attorney",firmSize:"small",months:8,queries:298,session:16.2,caseTypes:["premises_liability","auto_accident"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U12534",channel:"feedback_form",date:"2024-09-05",text:"Voice-to-text feature is highly inaccurate with legal terminology. Keeps transcribing 'negligence' as 'negligents' and 'tort' as 'torte'. Needs legal dictionary training.",role:"case_manager",firmSize:"large",months:19,queries:445,session:16.2,caseTypes:["multi_case_types"],theme:"Bug / Reliability",workflow:"Exploration / Insights",trustLevel:"Needs Verification",stakeLevel:"Low"},
+  {id:"U14375",channel:"feedback_form",date:"2024-09-05",text:"Jury instruction database is comprehensive and includes recent appellate decisions on standard instructions. Helps craft more persuasive and legally sound jury charges.",role:"attorney",firmSize:"medium",months:20,queries:512,session:22.4,caseTypes:["trial_practice","personal_injury","medical_malpractice"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Trusted",stakeLevel:"Low"},
+  {id:"U12567",channel:"bug_report",date:"2024-09-06",text:"Expert witness database search returns outdated contact info. Found three experts whose firms they left years ago. Please update database or add verification dates.",role:"attorney",firmSize:"medium",months:13,queries:267,session:12.8,caseTypes:["product_liability","medical_malpractice"],theme:"Accuracy / Content",workflow:"Exploration / Insights",trustLevel:"Not Trusted",stakeLevel:"Low"},
+  {id:"U13484",channel:"feedback_form",date:"2024-09-06",text:"Need better templates for demand letters in product liability cases. Current templates are too generic and don't address complex manufacturing defect theories adequately.",role:"attorney",firmSize:"medium",months:11,queries:334,session:14.5,caseTypes:["product_liability","mass_tort"],theme:"Feature Gap",workflow:"Legal Guidance",trustLevel:"Needs Verification",stakeLevel:"High"},
+  {id:"U14408",channel:"slack",date:"2024-09-07",text:"lien resolution tracker is super helpful for Medicare and insurance liens. automatically calculates reductions and tracks paperwork. saves tons of settlement delay",role:"case_manager",firmSize:"large",months:27,queries:634,session:21.2,caseTypes:["personal_injury","auto_accident","workers_comp"],theme:"Positive",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U12598",channel:"phone_call",date:"2024-09-07",text:"Document redaction AI saves hours of manual work. Automatically identifies and masks sensitive information - what used to take a full day now takes 30 minutes.",role:"attorney",firmSize:"small",months:2,queries:189,session:13.4,caseTypes:["auto_accident","premises_liability"],theme:"Positive",workflow:"Document Review",trustLevel:"Trusted",stakeLevel:"Medium"},
+  {id:"U12623",channel:"slack",date:"2024-09-08",text:"Expert witness cost calculator provides wildly inaccurate estimates for specialized fields. Quoted $500/hour for biomechanical engineer when accurate market rate is $800-1200/hour.",role:"attorney",firmSize:"large",months:28,queries:756,session:28.9,caseTypes:["class_action","product_liability","medical_malpractice"],theme:"Bug / Reliability",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+  {id:"U13517",channel:"bug_report",date:"2024-09-08",text:"Statute of limitations tracker provides incorrect deadlines for maritime injury cases. It defaults to wrong timeframes instead of accurate Jones Act provisions.",role:"paralegal",firmSize:"large",months:16,queries:445,session:13.1,caseTypes:["auto_accident","premises_liability","workers_comp"],theme:"Accuracy / Content",workflow:"Legal Guidance",trustLevel:"Not Trusted",stakeLevel:"High"},
+  {id:"U12656",channel:"feedback_form",date:"2024-09-09",text:"Training materials are excellent but would benefit from more video tutorials. Written guides are comprehensive but visual learners on our team struggle with text-heavy documentation.",role:"paralegal",firmSize:"medium",months:3,queries:123,session:7.6,caseTypes:["personal_injury","auto_accident"],theme:"Positive",workflow:"Document Review",trustLevel:"Needs Verification",stakeLevel:"Medium"},
+  {id:"U14441",channel:"phone_call",date:"2024-09-09",text:"Client outcome prediction model helps set realistic expectations during initial consultations. Clients appreciate honest assessments based on data rather than false hope.",role:"attorney",firmSize:"small",months:12,queries:378,session:16.5,caseTypes:["personal_injury","slip_and_fall","auto_accident"],theme:"Accuracy / Content",workflow:"Valuation",trustLevel:"Trusted",stakeLevel:"High"},
+];
+
+// ── Auto-tagger ────────────────────────────────────────────────────────────
+function autoTag(text, channel="") {
+  const t=text.toLowerCase(), tags=new Set();
+  const bugS=["crash","error code","keeps timing out","keeps duplicating","keeps double-booking","keeps resetting","won't update","sync issue","double-booking","wrong format","lost entries","error when","shows incorrect","scheduling conflict","duplicating deposition"];
+  if(channel==="bug_report"||bugS.some(k=>t.includes(k)))tags.add("bug");
+  if(t.includes("dangerous")||(t.includes("attorney-client")&&t.includes("discoverable"))||(t.includes("discoverable")&&t.includes("incorrect")))tags.add("high_risk");
+  if(t.includes("privilege")||t.includes("attorney-client")||t.includes("discoverable"))tags.add("privilege");
+  const ts=["saves hours","saves days","saves weeks","saves time","saves tons","saves significant","saves incredible","saves massive","saves 2-3","what used to take","used to take","instead of spending","now takes","now done in","reduced by 60","time saver"];
+  if(ts.some(k=>t.includes(k)))tags.add("time_savings");
+  const is=["integration with","integrates with","sync with","lexisnexis","outlook","needles","billing software","accounting software","court filing","manually export","switching platforms"];
+  if(is.some(k=>t.includes(k)))tags.add("integration");
+  const cs=["calculat","damages","settlement value","settlement demand","settlement calculation","algorithm","projection","merit scor"];
+  if(cs.some(k=>t.includes(k)))tags.add("calculation");
+  const fs=["need better","needs better","need more","would love","should include","should factor","should account","missing key","want to see","please update","doesn't account","doesn't factor","needs integration","better integration","better customization","better search","better filtering","better templates"];
+  if(fs.some(k=>t.includes(k)))tags.add("feature_request");
+  if(t.includes("ocr")||t.includes("handwritten")||t.includes("cursive")||t.includes("nursing note")||t.includes("handwrit"))tags.add("ocr_medical");
+  if(t.includes("calendar sync")||t.includes("double-book")||t.includes("deposition scheduling")||t.includes("court holiday")||t.includes("scheduling conflict")||t.includes("duplicating deposition"))tags.add("scheduling");
+  const pw=["excellent","fantastic","incredible","brilliant","love the","game-changing","lifesaver","groundbreaking","highly recommend","essential","transformed","spot-on","impressive","saves","time saver","300% return","40% higher","massive time","accurate","comprehensive","perfect","eerily accurate"];
+  const nw=["inaccurate","incorrect","wrong","buggy","frustrat","dangerous","embarrassing","backwards","unreliable","wildly inaccurate","completely inaccurate","doesn't account","doesn't factor","not factoring","way slower"];
+  const pc=pw.filter(k=>t.includes(k)).length, nc=nw.filter(k=>t.includes(k)).length;
+  if(!tags.has("bug")&&pc>nc&&pc>0)tags.add("positive");
+  else if(nc>0||tags.has("bug"))tags.add("negative");
+  return [...tags];
+}
+
+// ── Config ─────────────────────────────────────────────────────────────────
+const TAG_DEFS={
+  high_risk:{label:"High Risk",bg:"bg-red-100",text:"text-red-800",border:"border-red-200",Icon:IconAlert},
+  privilege:{label:"Privilege",bg:"bg-rose-100",text:"text-rose-800",border:"border-rose-200",Icon:IconShield},
+  bug:{label:"Bug",bg:"bg-orange-100",text:"text-orange-800",border:"border-orange-200",Icon:IconBug},
+  negative:{label:"Negative",bg:"bg-red-50",text:"text-red-700",border:"border-red-100",Icon:IconMinus},
+  positive:{label:"Positive",bg:"bg-green-100",text:"text-green-800",border:"border-green-200",Icon:IconStar},
+  time_savings:{label:"Time Savings",bg:"bg-blue-100",text:"text-blue-800",border:"border-blue-200",Icon:IconClock},
+  integration:{label:"Integration",bg:"bg-purple-100",text:"text-purple-800",border:"border-purple-200",Icon:IconLink},
+  calculation:{label:"Calculation",bg:"bg-indigo-100",text:"text-indigo-800",border:"border-indigo-200",Icon:IconCalc},
+  feature_request:{label:"Feature Request",bg:"bg-yellow-100",text:"text-yellow-800",border:"border-yellow-200",Icon:IconBulb},
+  ocr_medical:{label:"OCR / Medical",bg:"bg-teal-100",text:"text-teal-800",border:"border-teal-200",Icon:IconActivity},
+  scheduling:{label:"Scheduling",bg:"bg-cyan-100",text:"text-cyan-800",border:"border-cyan-200",Icon:IconCalendar},
+};
+const THEMES=[
+  {key:"Positive",           color:"#22c55e",light:"#dcfce7",label:"Positive"},
+  {key:"Accuracy / Content", color:"#3b82f6",light:"#dbeafe",label:"Accuracy / Content"},
+  {key:"Bug / Reliability",  color:"#f97316",light:"#ffedd5",label:"Bug / Reliability"},
+  {key:"Feature Gap",        color:"#eab308",light:"#fef9c3",label:"Feature Gap"},
+];
+const CHANNEL_LABELS={feedback_form:"Feedback Form",phone_call:"Phone Call",bug_report:"Bug Report",slack:"Slack"};
+const ROLE_LABELS={attorney:"Attorney",paralegal:"Paralegal",case_manager:"Case Manager"};
+const SIZE_LABELS={small:"Small",medium:"Medium",large:"Large"};
+const WORKFLOW_LABELS={"Document Review":"Document Review","Exploration / Insights":"Exploration / Insights","Legal Guidance":"Legal Guidance","Valuation":"Valuation"};
+const TRUST_LABELS={"Not Trusted":"Not Trusted","Needs Verification":"Needs Verification","Trusted":"Trusted"};
+const STAKE_LABELS={"High":"High","Medium":"Medium","Low":"Low"};
+const SORT_OPTIONS=[{value:"date_desc",label:"Newest first"},{value:"date_asc",label:"Oldest first"},{value:"queries_desc",label:"Most active users"},{value:"session_desc",label:"Longest sessions"},{value:"months_desc",label:"Longest subscribers"}];
+
+// ── Utilities ──────────────────────────────────────────────────────────────
+function mean(arr,key){return arr.length?arr.reduce((s,r)=>s+(r[key]||0),0)/arr.length:0;}
+function pct(n,total){return total>0?Math.round(n/total*100):0;}
+function cardAccent(tags){if(tags.includes("high_risk"))return"border-l-red-500";if(tags.includes("privilege"))return"border-l-rose-400";if(tags.includes("bug"))return"border-l-orange-400";if(tags.includes("positive"))return"border-l-green-400";return"border-l-slate-200";}
+function fmt1(n){return n.toFixed(1);}
+
+// ── Shared mini-components ─────────────────────────────────────────────────
+function TagPill({tagKey}){const def=TAG_DEFS[tagKey];if(!def)return null;const Ic=def.Icon;return<span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${def.bg} ${def.text} ${def.border}`}><Ic cls="w-3 h-3 flex-shrink-0"/>{def.label}</span>;}
+function MetaBadge({children}){return<span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">{children}</span>;}
+function Metric({label,value}){return<div className="bg-slate-50 rounded-lg p-2.5 border border-slate-100"><p className="text-xs text-slate-400 mb-0.5">{label}</p><p className="text-sm font-semibold text-slate-800">{value}</p></div>;}
+function StatPill({label,value,cls}){return<div className={`px-3 py-2 rounded-lg border text-center ${cls}`} style={{minWidth:"76px"}}><div className="text-lg font-bold leading-tight">{value}</div><div className="text-xs font-medium leading-tight" style={{opacity:.8}}>{label}</div></div>;}
+
+function MiniBar({pct:p,color="#6366f1",bg="#e2e8f0",height=8}){return<div style={{background:bg,borderRadius:4,height,width:"100%"}}><div style={{background:color,borderRadius:4,height,width:`${Math.max(Math.min(p,100),0)}%`,transition:"width 0.4s ease"}}/></div>;}
+
+function Sel({value,onChange,children,style={}}){return<select value={value} onChange={e=>onChange(e.target.value)} style={{fontSize:"13px",border:"1px solid #cbd5e1",borderRadius:"6px",padding:"5px 28px 5px 10px",background:"white",color:"#374151",outline:"none",cursor:"pointer",...style}}>{children}</select>;}
+
+function FilterGroup({title,items,selected,onToggle,counts,renderLabel}){return<div><p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">{title}</p><div className="space-y-0.5">{items.map(item=>{const sel=selected.includes(item);return<button key={item} onClick={()=>onToggle(item)} className={`w-full text-left text-sm px-2.5 py-1.5 rounded-md flex items-center justify-between gap-2 ${sel?"bg-indigo-100 text-indigo-800 font-medium":"text-slate-700 hover:bg-slate-100"}`}><span className="flex items-center gap-2" style={{minWidth:0}}><span className={`w-3.5 h-3.5 rounded border flex-shrink-0 flex items-center justify-center ${sel?"bg-indigo-600 border-indigo-600":"border-slate-300"}`}>{sel&&<span style={{color:"white",fontSize:"9px",fontWeight:"bold"}}>✓</span>}</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{renderLabel(item)}</span></span>{counts?.[item]>0&&<span className={`text-xs flex-shrink-0 ${sel?"text-indigo-600":"text-slate-400"}`}>{counts[item]}</span>}</button>;})}</div></div>;}
+
+function FeedbackCard({record,expanded,onToggle}){const accent=cardAccent(record.tags);return<div className={`bg-white rounded-lg border border-slate-200 border-l-4 ${accent} shadow-sm`}><button onClick={onToggle} className="w-full text-left p-4"><div className="flex items-start gap-3"><div className="flex-1" style={{minWidth:0}}><div className="flex flex-wrap items-center gap-1.5 mb-2"><span className="text-xs font-mono font-semibold text-slate-500">{record.id}</span><span className="text-slate-300 text-xs">·</span><span className="text-xs text-slate-400">{record.date}</span><MetaBadge>{CHANNEL_LABELS[record.channel]}</MetaBadge><MetaBadge>{ROLE_LABELS[record.role]}</MetaBadge><MetaBadge>{SIZE_LABELS[record.firmSize]} firm</MetaBadge>{record.theme&&<span style={{fontSize:"11px",padding:"1px 8px",borderRadius:"9999px",background:THEMES.find(t=>t.key===record.theme)?.light||"#f1f5f9",color:THEMES.find(t=>t.key===record.theme)?.color||"#64748b",fontWeight:500}}>{record.theme}</span>}</div><p className={`text-sm text-slate-700 leading-relaxed ${expanded?"":"line-clamp-2"}`}>{record.text}</p>{record.tags.length>0&&<div className="flex flex-wrap gap-1.5 mt-2.5">{record.tags.map(t=><TagPill key={t} tagKey={t}/>)}</div>}</div><div className="flex-shrink-0 mt-0.5 text-slate-400">{expanded?<IconDown cls="w-4 h-4"/>:<IconRight cls="w-4 h-4"/>}</div></div></button>{expanded&&<div className="px-4 pb-4 border-t border-slate-100 pt-3"><div className="grid grid-cols-3 gap-3 mb-3"><Metric label="Monthly Queries" value={record.queries.toLocaleString()}/><Metric label="Avg Session" value={`${record.session} min`}/><Metric label="Months Subscribed" value={record.months}/></div><p className="text-xs text-slate-400 font-medium mb-1.5">Case Types</p><div className="flex flex-wrap gap-1.5">{record.caseTypes.map(ct=><span key={ct} className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">{ct.replace(/_/g," ")}</span>)}</div></div>}</div>;}
+
+// ── FEEDBACK TAB ──────────────────────────────────────────────────────────
+function FeedbackTab({startDate,endDate}) {
+  const [search,setSearch]=useState("");
+  const [filters,setFilters]=useState({channels:[],roles:[],firmSizes:[],tags:[]});
+  const [sort,setSort]=useState("date_desc");
+  const [expanded,setExpanded]=useState(null);
+
+  const tagged=useMemo(()=>DATA.map(r=>({...r,tags:autoTag(r.text,r.channel)})),[]);
+
+  const tagCounts=useMemo(()=>{const c={};tagged.forEach(r=>r.tags.forEach(t=>{c[t]=(c[t]||0)+1;}));return c;},[tagged]);
+  const channelCounts=useMemo(()=>{const c={};tagged.forEach(r=>{c[r.channel]=(c[r.channel]||0)+1;});return c;},[tagged]);
+  const roleCounts=useMemo(()=>{const c={};tagged.forEach(r=>{c[r.role]=(c[r.role]||0)+1;});return c;},[tagged]);
+  const sizeCounts=useMemo(()=>{const c={};tagged.forEach(r=>{c[r.firmSize]=(c[r.firmSize]||0)+1;});return c;},[tagged]);
+
+  const filtered=useMemo(()=>{
+    let res=tagged;
+    if(startDate) res=res.filter(r=>r.date>=startDate);
+    if(endDate)   res=res.filter(r=>r.date<=endDate);
+    if(search.trim()){const s=search.toLowerCase();res=res.filter(r=>r.text.toLowerCase().includes(s)||r.id.toLowerCase().includes(s)||r.caseTypes.some(c=>c.toLowerCase().includes(s.replace(/ /g,"_"))));}
+    if(filters.channels.length) res=res.filter(r=>filters.channels.includes(r.channel));
+    if(filters.roles.length)    res=res.filter(r=>filters.roles.includes(r.role));
+    if(filters.firmSizes.length)res=res.filter(r=>filters.firmSizes.includes(r.firmSize));
+    if(filters.tags.length)     res=res.filter(r=>filters.tags.every(t=>r.tags.includes(t)));
+    const[field,dir]=sort.split("_");
+    return[...res].sort((a,b)=>{const av=field==="date"?a.date:field==="queries"?a.queries:field==="session"?a.session:a.months;const bv=field==="date"?b.date:field==="queries"?b.queries:field==="session"?b.session:b.months;return dir==="desc"?(bv>av?1:-1):(av>bv?1:-1);});
+  },[tagged,startDate,endDate,search,filters,sort]);
+
+  const toggle=(key,val)=>setFilters(f=>({...f,[key]:f[key].includes(val)?f[key].filter(v=>v!==val):[...f[key],val]}));
+  const activeCount=filters.channels.length+filters.roles.length+filters.firmSizes.length+filters.tags.length+(search?1:0);
+
+  return(
+    <div style={{display:"flex",gap:"24px",alignItems:"flex-start"}}>
+      <aside style={{width:"210px",flexShrink:0,display:"flex",flexDirection:"column",gap:"20px"}}>
+        {activeCount>0&&<button onClick={()=>{setSearch("");setFilters({channels:[],roles:[],firmSizes:[],tags:[]});}} className="flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-800"><IconX cls="w-3.5 h-3.5"/>Clear all ({activeCount})</button>}
+        <FilterGroup title="Tags"      items={Object.keys(TAG_DEFS)}         selected={filters.tags}      onToggle={v=>toggle("tags",v)}      counts={tagCounts}     renderLabel={v=>TAG_DEFS[v].label}/>
+        <FilterGroup title="Channel"   items={Object.keys(CHANNEL_LABELS)}   selected={filters.channels}  onToggle={v=>toggle("channels",v)}  counts={channelCounts} renderLabel={v=>CHANNEL_LABELS[v]}/>
+        <FilterGroup title="Role"      items={Object.keys(ROLE_LABELS)}      selected={filters.roles}     onToggle={v=>toggle("roles",v)}     counts={roleCounts}    renderLabel={v=>ROLE_LABELS[v]}/>
+        <FilterGroup title="Firm Size" items={["small","medium","large"]}    selected={filters.firmSizes} onToggle={v=>toggle("firmSizes",v)} counts={sizeCounts}    renderLabel={v=>SIZE_LABELS[v]}/>
+      </aside>
+      <main style={{flex:1,minWidth:0}}>
+        <div className="flex items-center justify-between mb-4">
+          <p className="text-sm text-slate-500"><span className="font-semibold text-slate-700">{filtered.length}</span> result{filtered.length!==1?"s":""}</p>
+          <select value={sort} onChange={e=>setSort(e.target.value)} style={{fontSize:"14px",border:"1px solid #cbd5e1",borderRadius:"8px",padding:"6px 28px 6px 12px",background:"white",color:"#374151",outline:"none"}}>
+            {SORT_OPTIONS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:"10px"}}>
+          {filtered.map(r=><FeedbackCard key={r.id} record={r} expanded={expanded===r.id} onToggle={()=>setExpanded(expanded===r.id?null:r.id)}/>)}
+          {filtered.length===0&&<div style={{textAlign:"center",padding:"80px 0",color:"#94a3b8"}}><IconSearch cls="w-10 h-10" style={{margin:"0 auto 12px",opacity:.3}}/><p style={{fontWeight:500}}>No results found</p><p style={{fontSize:"14px",marginTop:"4px"}}>Try adjusting your filters or search term</p></div>}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+// ── INSIGHTS TAB ──────────────────────────────────────────────────────────
+function InsightsTab({startDate,endDate}) {
+  const [role,setRole]         = useState("all");
+  const [firmSize,setFirmSize] = useState("all");
+  const [caseType,setCaseType] = useState("all");
+  const [channel,setChannel]   = useState("all");
+  const [workflow,setWorkflow] = useState("all");
+  const [trustLevel,setTrust]  = useState("all");
+  const [stakeLevel,setStake]  = useState("all");
+
+  const allCaseTypes=useMemo(()=>{const s=new Set();DATA.forEach(r=>r.caseTypes.forEach(t=>s.add(t)));return Array.from(s).sort();},[]);
+
+  const slice=useMemo(()=>{
+    let r=DATA;
+    if(startDate)        r=r.filter(x=>x.date>=startDate);
+    if(endDate)          r=r.filter(x=>x.date<=endDate);
+    if(role!=="all")     r=r.filter(x=>x.role===role);
+    if(firmSize!=="all") r=r.filter(x=>x.firmSize===firmSize);
+    if(channel!=="all")  r=r.filter(x=>x.channel===channel);
+    if(caseType!=="all") r=r.filter(x=>x.caseTypes.includes(caseType));
+    if(workflow!=="all") r=r.filter(x=>x.workflow===workflow);
+    if(trustLevel!=="all") r=r.filter(x=>x.trustLevel===trustLevel);
+    if(stakeLevel!=="all") r=r.filter(x=>x.stakeLevel===stakeLevel);
+    return r;
+  },[startDate,endDate,role,firmSize,caseType,channel,workflow,trustLevel,stakeLevel]);
+
+  const all=useMemo(()=>{let r=DATA;if(startDate)r=r.filter(x=>x.date>=startDate);if(endDate)r=r.filter(x=>x.date<=endDate);return r;},[startDate,endDate]);
+
+  const kpi=useMemo(()=>({
+    count:     slice.length,
+    months:    mean(slice,"months"),
+    queries:   mean(slice,"queries"),
+    session:   mean(slice,"session"),
+    posPct:    pct(slice.filter(r=>r.theme==="Positive").length, slice.length),
+  }),[slice]);
+
+  const allKpi=useMemo(()=>({
+    count:   all.length,
+    months:  mean(all,"months"),
+    queries: mean(all,"queries"),
+    session: mean(all,"session"),
+    posPct:  pct(all.filter(r=>r.theme==="Positive").length, all.length),
+  }),[all]);
+
+  // Theme breakdown
+  const themeCounts=useMemo(()=>{
+    const c={};THEMES.forEach(t=>{c[t.key]=0;});
+    slice.forEach(r=>{if(c[r.theme]!==undefined)c[r.theme]++;});
+    const allC={};THEMES.forEach(t=>{allC[t.key]=0;});
+    all.forEach(r=>{if(allC[r.theme]!==undefined)allC[r.theme]++;});
+    return{slice:c,all:allC};
+  },[slice,all]);
+
+  // Role breakdown
+  const roleRows=useMemo(()=>Object.keys(ROLE_LABELS).map(r=>({
+    key:r,label:ROLE_LABELS[r],
+    selCount:slice.filter(x=>x.role===r).length,
+    allPct:pct(all.filter(x=>x.role===r).length,all.length),
+  })),[slice,all]);
+
+  // Channel breakdown
+  const channelRows=useMemo(()=>Object.keys(CHANNEL_LABELS).map(ch=>({
+    key:ch,label:CHANNEL_LABELS[ch],
+    selCount:slice.filter(x=>x.channel===ch).length,
+    allPct:pct(all.filter(x=>x.channel===ch).length,all.length),
+  })),[slice,all]);
+
+  // Firm size breakdown
+  const firmRows=useMemo(()=>["large","medium","small"].map(f=>({
+    key:f,label:SIZE_LABELS[f],
+    selCount:slice.filter(x=>x.firmSize===f).length,
+    allPct:pct(all.filter(x=>x.firmSize===f).length,all.length),
+  })),[slice,all]);
+
+  // Top case types
+  const caseTypeRows=useMemo(()=>{
+    const c={};
+    slice.forEach(r=>r.caseTypes.forEach(ct=>{c[ct]=(c[ct]||0)+1;}));
+    return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>({key:k,count:v}));
+  },[slice]);
+
+  const isFiltered=role!=="all"||firmSize!=="all"||caseType!=="all"||channel!=="all"||workflow!=="all"||trustLevel!=="all"||stakeLevel!=="all";
+
+  // Workflow breakdown
+  const workflowRows=useMemo(()=>Object.keys(WORKFLOW_LABELS).map(w=>({
+    key:w,label:w,
+    selCount:slice.filter(x=>x.workflow===w).length,
+    allPct:pct(all.filter(x=>x.workflow===w).length,all.length),
+  })),[slice,all]);
+
+  // Trust level breakdown
+  const trustRows=useMemo(()=>Object.keys(TRUST_LABELS).map(t=>({
+    key:t,label:t,
+    selCount:slice.filter(x=>x.trustLevel===t).length,
+    allPct:pct(all.filter(x=>x.trustLevel===t).length,all.length),
+  })),[slice,all]);
+
+  // Stake level breakdown
+  const stakeRows=useMemo(()=>Object.keys(STAKE_LABELS).map(s=>({
+    key:s,label:s,
+    selCount:slice.filter(x=>x.stakeLevel===s).length,
+    allPct:pct(all.filter(x=>x.stakeLevel===s).length,all.length),
+  })),[slice,all]);
+
+  const KpiCard=({label,value,sub,subLabel,icon})=>(
+    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex-1">
+      <p className="text-xs text-slate-500 font-medium mb-1">{label}</p>
+      <p className="text-2xl font-bold text-slate-900">{value}</p>
+      {sub!==undefined&&<p className="text-xs text-slate-400 mt-1">All data: {sub} {subLabel||""}</p>}
+    </div>
+  );
+
+  return(
+    <div>
+      {/* Filter bar */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-5 shadow-sm">
+        <div className="flex items-center gap-2 mb-3">
+          <IconFilter cls="w-3.5 h-3.5 text-slate-400"/>
+          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Slice by</span>
+          {isFiltered&&<button onClick={()=>{setRole("all");setFirmSize("all");setCaseType("all");setChannel("all");setWorkflow("all");setTrust("all");setStake("all");}} className="ml-auto flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium"><IconX cls="w-3 h-3"/>Reset</button>}
+        </div>
+        <div style={{display:"flex",gap:"10px",flexWrap:"wrap"}}>
+          <div><label style={{fontSize:"11px",color:"#94a3b8",display:"block",marginBottom:"3px",fontWeight:600,textTransform:"uppercase",letterSpacing:".05em"}}>Role</label>
+            <Sel value={role} onChange={setRole}><option value="all">All Roles</option>{Object.keys(ROLE_LABELS).map(r=><option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</Sel></div>
+          <div><label style={{fontSize:"11px",color:"#94a3b8",display:"block",marginBottom:"3px",fontWeight:600,textTransform:"uppercase",letterSpacing:".05em"}}>Firm Size</label>
+            <Sel value={firmSize} onChange={setFirmSize}><option value="all">All Sizes</option>{["small","medium","large"].map(s=><option key={s} value={s}>{SIZE_LABELS[s]}</option>)}</Sel></div>
+          <div><label style={{fontSize:"11px",color:"#94a3b8",display:"block",marginBottom:"3px",fontWeight:600,textTransform:"uppercase",letterSpacing:".05em"}}>Case Type</label>
+            <Sel value={caseType} onChange={setCaseType} style={{maxWidth:"180px"}}><option value="all">All Case Types</option>{allCaseTypes.map(ct=><option key={ct} value={ct}>{ct.replace(/_/g," ")}</option>)}</Sel></div>
+          <div><label style={{fontSize:"11px",color:"#94a3b8",display:"block",marginBottom:"3px",fontWeight:600,textTransform:"uppercase",letterSpacing:".05em"}}>Channel</label>
+            <Sel value={channel} onChange={setChannel}><option value="all">All Channels</option>{Object.keys(CHANNEL_LABELS).map(c=><option key={c} value={c}>{CHANNEL_LABELS[c]}</option>)}</Sel></div>
+          <div><label style={{fontSize:"11px",color:"#94a3b8",display:"block",marginBottom:"3px",fontWeight:600,textTransform:"uppercase",letterSpacing:".05em"}}>Workflow</label>
+            <Sel value={workflow} onChange={setWorkflow}><option value="all">All Workflows</option>{Object.keys(WORKFLOW_LABELS).map(w=><option key={w} value={w}>{w}</option>)}</Sel></div>
+          <div><label style={{fontSize:"11px",color:"#94a3b8",display:"block",marginBottom:"3px",fontWeight:600,textTransform:"uppercase",letterSpacing:".05em"}}>Trust Level</label>
+            <Sel value={trustLevel} onChange={setTrust}><option value="all">All Trust Levels</option>{Object.keys(TRUST_LABELS).map(t=><option key={t} value={t}>{t}</option>)}</Sel></div>
+          <div><label style={{fontSize:"11px",color:"#94a3b8",display:"block",marginBottom:"3px",fontWeight:600,textTransform:"uppercase",letterSpacing:".05em"}}>Stake Level</label>
+            <Sel value={stakeLevel} onChange={setStake}><option value="all">All Stakes</option>{Object.keys(STAKE_LABELS).map(s=><option key={s} value={s}>{s}</option>)}</Sel></div>
+        </div>
+      </div>
+
+      {/* KPI cards */}
+      <div style={{display:"flex",gap:"12px",marginBottom:"12px"}}>
+        <KpiCard label="Feedback Count"       value={kpi.count}                sub={allKpi.count}/>
+        <KpiCard label="Avg Months Subscribed" value={fmt1(kpi.months)+" mo"}  sub={fmt1(allKpi.months)+" mo"}/>
+        <KpiCard label="Avg Monthly Queries"  value={Math.round(kpi.queries)}  sub={Math.round(allKpi.queries)}/>
+        <KpiCard label="Avg Session Duration" value={fmt1(kpi.session)+" min"} sub={fmt1(allKpi.session)+" min"}/>
+        <KpiCard label="Positive Feedback"    value={kpi.posPct+"%"}           sub={allKpi.posPct+"%"}/>
+      </div>
+
+      {/* Benchmark strip */}
+      <div style={{background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:"8px",padding:"10px 16px",marginBottom:"20px",display:"flex",gap:"24px",flexWrap:"wrap",alignItems:"center"}}>
+        <span style={{fontSize:"11px",fontWeight:700,color:"#94a3b8",textTransform:"uppercase",letterSpacing:".05em",flexShrink:0}}>All Data Benchmarks</span>
+        {[
+          {l:"Total",v:allKpi.count+" records"},
+          {l:"Avg Tenure",v:fmt1(allKpi.months)+" mo"},
+          {l:"Avg Queries",v:Math.round(allKpi.queries)+" / mo"},
+          {l:"Avg Session",v:fmt1(allKpi.session)+" min"},
+          {l:"Positive %",v:allKpi.posPct+"%"},
+        ].map(({l,v})=><span key={l} style={{fontSize:"12px",color:"#475569"}}><span style={{color:"#94a3b8",marginRight:"4px"}}>{l}:</span><strong>{v}</strong></span>)}
+      </div>
+
+      {/* Theme distribution */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-4">
+        <h3 className="text-sm font-semibold text-slate-700 mb-4">Theme Distribution</h3>
+        <div style={{display:"flex",flexDirection:"column",gap:"12px"}}>
+          {THEMES.map(th=>{
+            const count=themeCounts.slice[th.key]||0;
+            const selPct=pct(count,kpi.count);
+            const allPct=pct(themeCounts.all[th.key]||0,allKpi.count);
+            return(
+              <div key={th.key}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"5px"}}>
+                  <span style={{display:"flex",alignItems:"center",gap:"8px"}}>
+                    <span style={{width:"10px",height:"10px",borderRadius:"50%",background:th.color,flexShrink:0,display:"inline-block"}}/>
+                    <span style={{fontSize:"13px",fontWeight:500,color:"#374151"}}>{th.label}</span>
+                  </span>
+                  <span style={{display:"flex",gap:"16px",alignItems:"center"}}>
+                    <span style={{fontSize:"13px",fontWeight:700,color:th.color}}>{count} <span style={{fontWeight:400,color:"#94a3b8"}}>({selPct}%)</span></span>
+                    <span style={{fontSize:"11px",color:"#94a3b8",width:"80px",textAlign:"right"}}>All: {allPct}%</span>
+                  </span>
+                </div>
+                <div style={{display:"flex",gap:"6px",alignItems:"center"}}>
+                  <div style={{flex:1}}><MiniBar pct={selPct} color={th.color} bg={th.light} height={10}/></div>
+                  <div style={{width:"60px"}}><MiniBar pct={allPct} color={th.color+"66"} bg="#f1f5f9" height={6}/></div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div style={{display:"flex",gap:"16px",marginTop:"12px",paddingTop:"12px",borderTop:"1px solid #f1f5f9"}}>
+          <span style={{fontSize:"11px",color:"#94a3b8",display:"flex",alignItems:"center",gap:"4px"}}><span style={{display:"inline-block",width:"20px",height:"8px",borderRadius:"3px",background:"#6366f1"}}/> Selected slice</span>
+          <span style={{fontSize:"11px",color:"#94a3b8",display:"flex",alignItems:"center",gap:"4px"}}><span style={{display:"inline-block",width:"20px",height:"5px",borderRadius:"3px",background:"#e2e8f0"}}/> All data</span>
+        </div>
+      </div>
+
+      {/* Role / Channel / Firm Size */}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:"16px",marginBottom:"16px"}}>
+        {/* Role */}
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h3 className="text-sm font-semibold text-slate-700 mb-4">Role Mix</h3>
+          <div style={{display:"flex",flexDirection:"column",gap:"14px"}}>
+            {roleRows.map(r=>(
+              <div key={r.key}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:"4px"}}>
+                  <span style={{fontSize:"13px",color:"#374151"}}>{r.label}</span>
+                  <span style={{display:"flex",gap:"8px",fontSize:"12px"}}>
+                    <strong style={{color:"#1e293b"}}>{r.selCount}</strong>
+                    <span style={{color:"#94a3b8"}}>{pct(r.selCount,kpi.count)}%</span>
+                    <span style={{color:"#cbd5e1",fontSize:"10px"}}>|</span>
+                    <span style={{color:"#94a3b8"}}>{r.allPct}% all</span>
+                  </span>
+                </div>
+                <MiniBar pct={pct(r.selCount,kpi.count)} color="#6366f1"/>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Channel */}
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h3 className="text-sm font-semibold text-slate-700 mb-4">Channel Mix</h3>
+          <div style={{display:"flex",flexDirection:"column",gap:"14px"}}>
+            {channelRows.map(r=>(
+              <div key={r.key}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:"4px"}}>
+                  <span style={{fontSize:"13px",color:"#374151"}}>{r.label}</span>
+                  <span style={{display:"flex",gap:"8px",fontSize:"12px"}}>
+                    <strong style={{color:"#1e293b"}}>{r.selCount}</strong>
+                    <span style={{color:"#94a3b8"}}>{pct(r.selCount,kpi.count)}%</span>
+                    <span style={{color:"#cbd5e1",fontSize:"10px"}}>|</span>
+                    <span style={{color:"#94a3b8"}}>{r.allPct}% all</span>
+                  </span>
+                </div>
+                <MiniBar pct={pct(r.selCount,kpi.count)} color="#8b5cf6"/>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Firm Size */}
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h3 className="text-sm font-semibold text-slate-700 mb-4">Firm Size Mix</h3>
+          <div style={{display:"flex",flexDirection:"column",gap:"14px"}}>
+            {firmRows.map(r=>(
+              <div key={r.key}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:"4px"}}>
+                  <span style={{fontSize:"13px",color:"#374151"}}>{r.label}</span>
+                  <span style={{display:"flex",gap:"8px",fontSize:"12px"}}>
+                    <strong style={{color:"#1e293b"}}>{r.selCount}</strong>
+                    <span style={{color:"#94a3b8"}}>{pct(r.selCount,kpi.count)}%</span>
+                    <span style={{color:"#cbd5e1",fontSize:"10px"}}>|</span>
+                    <span style={{color:"#94a3b8"}}>{r.allPct}% all</span>
+                  </span>
+                </div>
+                <MiniBar pct={pct(r.selCount,kpi.count)} color="#0ea5e9"/>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Case Type Volume */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-4">
+        <h3 className="text-sm font-semibold text-slate-700 mb-4">Case Type Volume <span style={{fontSize:"12px",fontWeight:400,color:"#94a3b8"}}>(top {caseTypeRows.length}, based on filtered records)</span></h3>
+        {caseTypeRows.length===0
+          ? <p style={{fontSize:"13px",color:"#94a3b8",fontStyle:"italic"}}>No case type data for current filter.</p>
+          : <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"10px 32px"}}>
+              {caseTypeRows.map(({key,count})=>(
+                <div key={key}>
+                  <div style={{display:"flex",justifyContent:"space-between",marginBottom:"4px"}}>
+                    <span style={{fontSize:"12px",color:"#374151",textTransform:"capitalize"}}>{key.replace(/_/g," ")}</span>
+                    <span style={{fontSize:"12px",fontWeight:700,color:"#1e293b"}}>{count} <span style={{fontWeight:400,color:"#94a3b8"}}>({pct(count,kpi.count)}%)</span></span>
+                  </div>
+                  <MiniBar pct={pct(count,kpi.count)} color="#10b981" height={7}/>
+                </div>
+              ))}
+            </div>
+        }
+      </div>
+
+      {/* Workflow / Trust Level / Stake Level */}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:"16px",marginBottom:"16px"}}>
+        {/* Workflow */}
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h3 className="text-sm font-semibold text-slate-700 mb-4">Workflow Mix</h3>
+          <div style={{display:"flex",flexDirection:"column",gap:"14px"}}>
+            {workflowRows.map(r=>{const colors={"Document Review":"#3b82f6","Exploration / Insights":"#8b5cf6","Legal Guidance":"#6366f1","Valuation":"#f97316"};return(
+              <div key={r.key}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:"4px"}}>
+                  <span style={{fontSize:"12px",color:"#374151"}}>{r.label}</span>
+                  <span style={{display:"flex",gap:"8px",fontSize:"12px"}}>
+                    <strong style={{color:"#1e293b"}}>{r.selCount}</strong>
+                    <span style={{color:"#94a3b8"}}>{pct(r.selCount,kpi.count)}%</span>
+                    <span style={{color:"#cbd5e1",fontSize:"10px"}}>|</span>
+                    <span style={{color:"#94a3b8"}}>{r.allPct}% all</span>
+                  </span>
+                </div>
+                <MiniBar pct={pct(r.selCount,kpi.count)} color={colors[r.key]||"#6366f1"}/>
+              </div>
+            );})}
+          </div>
+        </div>
+
+        {/* Trust Level */}
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h3 className="text-sm font-semibold text-slate-700 mb-4">Trust Level Mix</h3>
+          <div style={{display:"flex",flexDirection:"column",gap:"14px"}}>
+            {trustRows.map(r=>{const colors={"Trusted":"#22c55e","Needs Verification":"#eab308","Not Trusted":"#ef4444"};return(
+              <div key={r.key}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:"4px"}}>
+                  <span style={{fontSize:"13px",color:"#374151"}}>{r.label}</span>
+                  <span style={{display:"flex",gap:"8px",fontSize:"12px"}}>
+                    <strong style={{color:"#1e293b"}}>{r.selCount}</strong>
+                    <span style={{color:"#94a3b8"}}>{pct(r.selCount,kpi.count)}%</span>
+                    <span style={{color:"#cbd5e1",fontSize:"10px"}}>|</span>
+                    <span style={{color:"#94a3b8"}}>{r.allPct}% all</span>
+                  </span>
+                </div>
+                <MiniBar pct={pct(r.selCount,kpi.count)} color={colors[r.key]||"#64748b"}/>
+              </div>
+            );})}
+          </div>
+        </div>
+
+        {/* Stake Level */}
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <h3 className="text-sm font-semibold text-slate-700 mb-4">Stake Level Mix</h3>
+          <div style={{display:"flex",flexDirection:"column",gap:"14px"}}>
+            {stakeRows.map(r=>{const colors={"High":"#ef4444","Medium":"#f97316","Low":"#22c55e"};return(
+              <div key={r.key}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:"4px"}}>
+                  <span style={{fontSize:"13px",color:"#374151"}}>{r.label}</span>
+                  <span style={{display:"flex",gap:"8px",fontSize:"12px"}}>
+                    <strong style={{color:"#1e293b"}}>{r.selCount}</strong>
+                    <span style={{color:"#94a3b8"}}>{pct(r.selCount,kpi.count)}%</span>
+                    <span style={{color:"#cbd5e1",fontSize:"10px"}}>|</span>
+                    <span style={{color:"#94a3b8"}}>{r.allPct}% all</span>
+                  </span>
+                </div>
+                <MiniBar pct={pct(r.selCount,kpi.count)} color={colors[r.key]||"#64748b"}/>
+              </div>
+            );})}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── APP ────────────────────────────────────────────────────────────────────
+function App(){
+  const [tab,setTab]           = useState("feedback");
+  const [startDate,setStart]   = useState("");
+  const [endDate,setEnd]       = useState("");
+  const [search,setSearch]     = useState("");
+  const [spinning,setSpinning] = useState(false);
+  const [lastRefresh,setLast]  = useState(new Date());
+
+  const refresh=()=>{
+    setSpinning(true);
+    setTimeout(()=>{setSpinning(false);setLast(new Date());},900);
+  };
+
+  const refreshLabel=useMemo(()=>{
+    const d=new Date()-lastRefresh;
+    if(d<60000) return "just now";
+    if(d<3600000) return `${Math.floor(d/60000)}m ago`;
+    return `${Math.floor(d/3600000)}h ago`;
+  },[lastRefresh]);
+
+  const tagged=useMemo(()=>DATA.map(r=>({...r,tags:autoTag(r.text,r.channel)})),[]);
+  const stats=useMemo(()=>({
+    total:tagged.length,
+    highRisk:tagged.filter(r=>r.tags.includes("high_risk")).length,
+    bugs:tagged.filter(r=>r.tags.includes("bug")).length,
+    positive:tagged.filter(r=>r.tags.includes("positive")).length,
+    avgQueries:Math.round(tagged.reduce((s,r)=>s+r.queries,0)/tagged.length),
+  }),[tagged]);
+
+  return(
+    <div className="min-h-screen bg-slate-50">
+      {/* Header */}
+      <div className="bg-white border-b border-slate-200 shadow-sm">
+        <div style={{maxWidth:"1280px",margin:"0 auto",padding:"16px 24px"}}>
+
+          {/* Top row */}
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"14px"}}>
+            <div style={{display:"flex",alignItems:"center",gap:"8px"}}>
+              <IconChart cls="w-5 h-5 text-indigo-600"/>
+              <h1 style={{fontSize:"18px",fontWeight:700,color:"#0f172a"}}>Case Companion — Feedback Dashboard</h1>
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:"12px"}}>
+              {/* Stat pills */}
+              <div style={{display:"flex",gap:"8px"}}>
+                <StatPill label="High Risk" value={stats.highRisk} cls="bg-red-50 text-red-700 border-red-200"/>
+                <StatPill label="Bugs"      value={stats.bugs}     cls="bg-orange-50 text-orange-700 border-orange-200"/>
+                <StatPill label="Positive"  value={stats.positive} cls="bg-green-50 text-green-700 border-green-200"/>
+                <StatPill label="Avg Queries" value={stats.avgQueries} cls="bg-blue-50 text-blue-700 border-blue-200"/>
+              </div>
+              {/* Refresh */}
+              <button onClick={refresh} style={{display:"flex",alignItems:"center",gap:"6px",fontSize:"12px",padding:"6px 12px",border:"1px solid #e2e8f0",borderRadius:"8px",background:"white",color:"#475569",cursor:"pointer",whiteSpace:"nowrap"}}>
+                <IconRefresh cls={`w-3.5 h-3.5${spinning?" spin":""}`}/>
+                {spinning?"Refreshing…":`Refreshed ${refreshLabel}`}
+              </button>
+            </div>
+          </div>
+
+          {/* Tab bar + controls row */}
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"16px"}}>
+            {/* Tabs */}
+            <div style={{display:"flex",borderBottom:"1px solid #e2e8f0",gap:"0"}}>
+              {[["feedback","Feedback"],["insights","Insights"]].map(([k,l])=>(
+                <button key={k} onClick={()=>setTab(k)} style={{padding:"8px 20px",fontSize:"14px",background:"none",border:"none",borderBottom:tab===k?"2px solid #6366f1":"2px solid transparent",color:tab===k?"#6366f1":"#64748b",fontWeight:tab===k?600:400,cursor:"pointer",marginBottom:"-1px",transition:"color 0.15s"}}>
+                  {l}
+                </button>
+              ))}
+            </div>
+
+            {/* Controls: search (feedback only) + date range */}
+            <div style={{display:"flex",gap:"10px",alignItems:"center"}}>
+              {tab==="feedback"&&(
+                <div style={{position:"relative"}}>
+                  <div style={{position:"absolute",left:"10px",top:"50%",transform:"translateY(-50%)",pointerEvents:"none",color:"#94a3b8"}}><IconSearch cls="w-4 h-4"/></div>
+                  <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search feedback…"
+                    style={{paddingLeft:"34px",paddingRight:search?"30px":"12px",paddingTop:"7px",paddingBottom:"7px",border:"1px solid #cbd5e1",borderRadius:"8px",fontSize:"13px",outline:"none",background:"white",width:"240px"}}/>
+                  {search&&<button onClick={()=>setSearch("")} style={{position:"absolute",right:"8px",top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",color:"#94a3b8"}}><IconX cls="w-3.5 h-3.5"/></button>}
+                </div>
+              )}
+              <div style={{display:"flex",alignItems:"center",gap:"6px",fontSize:"13px",color:"#64748b"}}>
+                <IconCalendar cls="w-4 h-4"/>
+                <input type="date" value={startDate} onChange={e=>setStart(e.target.value)} style={{fontSize:"13px",border:"1px solid #cbd5e1",borderRadius:"6px",padding:"5px 8px",outline:"none",background:"white",color:"#374151"}}/>
+                <span style={{color:"#cbd5e1"}}>→</span>
+                <input type="date" value={endDate} onChange={e=>setEnd(e.target.value)} style={{fontSize:"13px",border:"1px solid #cbd5e1",borderRadius:"6px",padding:"5px 8px",outline:"none",background:"white",color:"#374151"}}/>
+                {(startDate||endDate)&&<button onClick={()=>{setStart("");setEnd("");}} style={{background:"none",border:"none",cursor:"pointer",color:"#94a3b8"}}><IconX cls="w-3.5 h-3.5"/></button>}
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      {/* Tab content */}
+      <div style={{maxWidth:"1280px",margin:"0 auto",padding:"24px"}}>
+        {tab==="feedback"
+          ? <FeedbackTab startDate={startDate} endDate={endDate} search={search}/>
+          : <InsightsTab startDate={startDate} endDate={endDate}/>
+        }
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
